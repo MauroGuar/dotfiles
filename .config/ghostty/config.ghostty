@@ -1,0 +1,12 @@
+font-family = JetBrainsMono Nerd Font
+
+font-size = 11
+
+freetype-load-flags = no-autohint
+
+theme = rose-pine-custom
+
+background-opacity = 0.0
+
+window-padding-x = 15
+window-padding-y = 5
