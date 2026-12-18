@@ -1,4 +1,6 @@
 .config/hypr/.vscode
 
+.config/uwsm/env.d/secrets
+
 *.log
 .DS_Store

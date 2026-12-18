@@ -4,16 +4,20 @@
 -- Refer to https://wiki.hypr.land/Configuring/Basics/Variables/
 hl.config({
     general = {
-        gaps_in = 5,
-        gaps_out = 20,
+        gaps_in = 3,
+        gaps_out = 5,
+        -- gaps_in = 20,
+        -- gaps_out = 50,
 
         border_size = 2,
 
         col = {
             active_border = {
-                colors = {"rgba(33ccffee)", "rgba(00ff99ee)"},
-                angle = 45
+                colors = {"rgba(6a3fc7ee)", "rgba(35265ffc)", "rgba(b6a4f8f0)"},
+                angle = 315
             },
+            -- active_border = "rgba(5b36faee)",
+
             inactive_border = "rgba(595959aa)"
         },
 
@@ -28,7 +32,7 @@ hl.config({
 
     decoration = {
         rounding = 10,
-        rounding_power = 2,
+        rounding_power = 5,
 
         -- Change transparency of focused and unfocused windows
         active_opacity = 1.0,
@@ -41,17 +45,45 @@ hl.config({
             color = 0xee1a1a1a
         },
 
+        --[[ blur = {
+            enabled = true,
+            size = 8,
+            passes = 3,
+            new_optimizations = true,
+            xray = false,
+            vibrancy = 0.17,
+            vibrancy_darkness = 0.0,
+            brightness = 1.0,
+            contrast = 0.83,
+            noise = 0.003
+        } ]]
+
         blur = {
             enabled = true,
-            size = 3,
-            passes = 1,
-            vibrancy = 0.1696
+            ignore_opacity = true,
+            size = 10,
+            passes = 4,
+            new_optimizations = true,
+            xray = false,
+            vibrancy = 0.17,
+            vibrancy_darkness = 0.0,
+            brightness = 1.0,
+            contrast = 0.6,
+            noise = 0.0
         }
     },
 
     animations = {
-        enabled = true
+        enabled = false
     }
+})
+
+hl.layer_rule({
+    name = "wezterm-blur",
+    match = {
+        class = "org.wezfurlong.wezterm"
+    },
+    blur = true
 })
 
 -- Default curves and animations, see https://wiki.hypr.land/Configuring/Advanced-and-Cool/Animations/
