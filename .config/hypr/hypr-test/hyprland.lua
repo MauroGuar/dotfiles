@@ -1,7 +1,7 @@
 --- Modular Hyprland configuration entry point (sandbox under ~/.config/hypr/hypr-test/).
 --- Uses a flat, explicit require() sequence with deterministic load order (no loader loops;
 --- env vars are owned by UWSM, and no local.lua or plugins.lua files are loaded).
---- Incremental migration bootstrap: subsequent tickets append one require() line in spec order.
+--- lua.vars and lua.lib.helpers are required directly by consumer modules.
 
 require("lua.core.monitors")
 require("lua.core.general")
