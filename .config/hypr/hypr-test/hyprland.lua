@@ -4,3 +4,4 @@
 --- Incremental migration bootstrap: subsequent tickets append one require() line in spec order.
 
 require("lua.core.monitors")
+require("lua.core.general")
