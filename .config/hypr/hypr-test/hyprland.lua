@@ -5,3 +5,4 @@
 
 require("lua.core.monitors")
 require("lua.core.general")
+require("lua.core.decoration")
