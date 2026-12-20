@@ -2,20 +2,20 @@
 name: hypr-verify
 description: >-
   Runs fast, deterministic, non-hijacking verification of Hyprland Lua
-  configuration changes inside ~/.config/hypr/hypr-test/ using luac syntax
-  checks, Lua unit stubs, Hyprland --verify-config, and silent nested
-  Hyprland IPC assertions (no screenshots). Use after editing any file in
-  hypr-test/ or when planning ticket verification commands. Don't use for Git
-  operations (use dotfiles-git) or modifying the live Hyprland session.
+  configuration changes at ~/.config/hypr/ (or a staged HYPR_CONFIG_DIR) using
+  luac syntax checks, Lua unit stubs, Hyprland --verify-config, and silent
+  nested Hyprland IPC assertions (no screenshots). Use after editing any file
+  in ~/.config/hypr/ or when planning change verification commands. Don't use
+  for Git operations (use dotfiles-git) or ad-hoc live Hyprland mutations.
 ---
 
 # Hyprland Lua Verification Skill
 
 ## Core Principles
 - **Zero screenshots:** Never capture screenshots or perform visual inspection loops for routine validation.
-- **Zero desktop hijacking:** Automated tests must never steal focus, alter your live workspace, mutate the live compositor (`hyprctl reload/eval` without `-i <test_sig>`), or leak into the active UWSM systemd/D-Bus session.
+- **Zero desktop hijacking:** Automated tests must never steal focus, alter your live workspace, mutate the live compositor (`hyprctl reload/eval` without `-i <test_sig>`, outside the documented Mode 1–3 post-edit protocol below), or leak into the active UWSM systemd/D-Bus session.
 - **Black-box script execution:** Invoke `.agents/skills/hypr-verify/scripts/verify_hypr.sh` directly by mode/arguments. Run `verify_hypr.sh --help` if you need usage details—do not read the full script source unless the ticket specifically asks to edit it.
-- **Autostart guard:** Ensure `hypr-test/lua/core/autostart.lua` exits early when `os.getenv("HYPR_TEST_MODE") == "1"` so nested tests never spawn duplicate GUI apps.
+- **Autostart guard:** Ensure `lua/core/autostart.lua` exits early when `os.getenv("HYPR_TEST_MODE") == "1"` so nested tests never spawn duplicate GUI apps.
 
 ---
 
@@ -26,9 +26,9 @@ Pick the **lowest (fastest) tier** that proves the ticket's acceptance criteria:
 | Tier       | Mechanism                                                                                         | Speed   | Hijacks System? | When to Use                                                                                                |
 | :--------- | :------------------------------------------------------------------------------------------------ | :------ | :-------------- | :--------------------------------------------------------------------------------------------------------- |
 | **Tier 0** | `luac -p` + standalone `lua` stub test                                                            | < 0.1 s | No              | Always run first; sufficient for `vars.lua`, `lib/helpers.lua`, pure Lua helpers, and event callback logic |
-| **Tier 1** | `Hyprland --verify-config -c ~/.config/hypr/hypr-test/hyprland.lua`                               | ~0.5 s  | No              | Fast parse/API validation of declarative modules when no runtime IPC query is required                     |
+| **Tier 1** | `Hyprland --verify-config -c ~/.config/hypr/hyprland.lua`                               | ~0.5 s  | No              | Fast parse/API validation of declarative modules when no runtime IPC query is required                     |
 | **Tier 2** | `verify_hypr.sh ipc` / `full` (silent nested Hyprland on `special:hyprtest` + `hyprctl -i <sig>`) | ~2–3 s  | No              | Verifying resolved options, binds, animations, rules, monitors, events, or full `hyprland.lua` boot        |
-| **Tier 3** | Human visual / physical input test                                                                | Human   | **Yes**         | Touchpad `gestures.lua`, visual animation/blur feel, or final cutover. **MUST notify the user first.**     |
+| **Tier 3** | Human visual / physical input test                                                                | Human   | **Yes**         | Touchpad `gestures.lua`, visual animation/blur feel, or major layout/behavior changes. **MUST notify the user first.** |
 
 ---
 
@@ -41,8 +41,11 @@ All `PASS`/`FAIL` status lines go to **stderr**, so **stdout** contains only raw
 ```bash
 SCRIPT=".agents/skills/hypr-verify/scripts/verify_hypr.sh"
 
-# Tier 0 only (Lua syntax across all files in hypr-test/)
+# Tier 0 only (Lua syntax across all .lua files in ~/.config/hypr/, excluding .agents/ and .vscode/)
 "$SCRIPT" syntax
+
+# Staged config override (e.g., Mode 4 Large refactor before touching ~/.config/hypr/)
+HYPR_CONFIG_DIR=/tmp/hypr-stage "$SCRIPT" full
 
 # Tier 0 + Tier 1 (syntax + isolated Hyprland --verify-config)
 "$SCRIPT" verify
@@ -74,11 +77,25 @@ SCRIPT=".agents/skills/hypr-verify/scripts/verify_hypr.sh"
 
 ---
 
+## Live-Config Safety Protocol
+
+Follow the matching brownfield change mode after an Implementation Plan is approved:
+
+- **Mode 1–2 (Trivial / Small — single-file edit):** Apply edit → run `verify_hypr.sh` → run read-only `hyprctl configerrors` against the live session.
+- **Mode 3 (Medium — multi-file edit or feature deletion):**
+  1. As Step 1 of the approved Implementation Plan, pause live autoreload: `hyprctl eval 'hl.config({ misc = { disable_autoreload = true } })'`
+  2. Apply all file edits/deletions.
+  3. Run `verify_hypr.sh`.
+  4. Run `hyprctl reload` (applies atomically and re-enables autoreload) and verify read-only `hyprctl configerrors`.
+- **Mode 4 (Large — multi-module refactor):** Optionally stage changes in `/tmp/hypr-stage` and validate with `HYPR_CONFIG_DIR=/tmp/hypr-stage .agents/skills/hypr-verify/scripts/verify_hypr.sh full` before touching `~/.config/hypr/`.
+
+---
+
 ## Per-Module Test Playbook
 
 | Target Module                | Tier       | Recommended Verification                                                                                                                                                                     |
 | ---------------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `lua/vars.lua`               | Tier 0     | `verify_hypr.sh syntax` + `lua -e 'local v = dofile(os.getenv("HOME").."/.config/hypr/hypr-test/lua/vars.lua"); assert(type(v)=="table" and v.mod)'`                                         |
+| `lua/vars.lua`               | Tier 0     | `verify_hypr.sh syntax` + `lua -e 'local v = dofile(os.getenv("HOME").."/.config/hypr/lua/vars.lua"); assert(type(v)=="table" and v.mod)'`                                                   |
 | `lua/lib/helpers.lua`        | Tier 0     | `verify_hypr.sh syntax` + inline `lua` stub mocking `hl.bind` / `hl.dsp.exec_cmd` / `hl.exec_cmd` to assert `uwsm-app -- ` prefixing and batch bind registration with description validation |
 | `lua/core/general.lua`       | Tier 1 + 2 | `verify_hypr.sh full --batch "getoption general.layout ; getoption general.allow_tearing"`                                                                                                   |
 | `lua/core/decoration.lua`    | Tier 1 + 2 | `verify_hypr.sh full --batch "getoption decoration.rounding ; getoption decoration.blur.enabled"`                                                                                            |
@@ -91,13 +108,13 @@ SCRIPT=".agents/skills/hypr-verify/scripts/verify_hypr.sh"
 | `lua/behavior/keybinds.lua`  | Tier 0 + 2 | Tier 0 Lua stub asserting exact `uwsm-app --` / `uwsm stop` / raw commands (Hyprland `0.57.2` `-j binds` puts Lua ref IDs in `.arg`) + `verify_hypr.sh ipc -j binds \| jq` for bind count/descriptions/flags + `verify_hypr.sh run` for 2-monitor `+1` wraparound |
 | `lua/behavior/events.lua`    | Tier 0 + 2 | Lua stub test triggering mocked `hl.on` callbacks + `verify_hypr.sh run` testing `output create/remove headless` and `workspacerules`                                                        |
 | `lua/behavior/gestures.lua`  | Tier 1 + 3 | `verify_hypr.sh verify` + **notify user** for brief physical touchpad confirmation                                                                                                           |
-| `hyprland.lua` (Integration) | Tier 2 + 3 | `verify_hypr.sh full` + `verify_hypr.sh run` multi-monitor/reload assertions + **notify user** for visible nested walkthrough before cutover                                                 |
+| `hyprland.lua` (Integration) | Tier 2 + 3 | `verify_hypr.sh full` + `verify_hypr.sh run` multi-monitor/reload assertions + **notify user** for visible nested walkthrough on major refactors                                             |
 
 ---
 
 ## Handling Failures & Reporting
 
-1. If any tier fails, **do NOT commit** and **do NOT mark the ticket `DONE`**.
+1. If any tier fails, **do NOT commit** (and if working inside an active Mode 4 plan, **do NOT mark the ticket `DONE`**).
 2. Inspect the exact error line (and `hyprctl -i <sig> rollinglog` if needed during a nested run), cross-check syntax against `~/.local/share/hyprland-wiki/`, fix the module, and re-run the test.
-3. Record a compact one-line verification summary in `.agents/state.md`, e.g.:
+3. Only when working inside an active Mode 4 `.agents/changes/<slug>/state.md`, record a compact one-line verification summary, e.g.:
 `PASS [Tier 0+1+2]: luac OK (6 files), --verify-config OK, 0 configerrors, binds=42`.

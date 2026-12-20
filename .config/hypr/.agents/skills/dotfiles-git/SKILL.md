@@ -3,10 +3,11 @@ name: dotfiles-git
 description: >-
   Audits, stages, reviews, and commits files in the user's bare Git dotfiles
   repository ($HOME/.dotfiles.git/ with work-tree $HOME) using explicit bash
-  commands, 3-layer filtering rules, and secret-prevention checks. Use during
-  Planning pre-flight audits or after verifying an Implementation ticket.
-  Don't use for Hyprland config testing (use hypr-verify) or standard project
-  repositories with a local .git directory.
+  commands, 3-layer filtering rules, and secret-prevention checks. Use for
+  on-demand repo/secret audits (e.g., before Mode 4 Large changes), committing
+  verified edits, or removing obsolete files under ~/.config/hypr/. Don't use
+  for Hyprland config testing (use hypr-verify) or standard project repositories
+  with a local .git directory.
 ---
 
 # Dotfiles Bare Git Repository Skill
@@ -30,16 +31,17 @@ description: >-
 
 ## Decision Tree
 
-1. **Planning Phase (Read-Only Audit)** → Run **Procedure A (Pre-Flight Audit)** only. Do not write or stage anything.
-2. **Implementation Phase (Post-Verification Ticket Commit)** → Run **Procedure B (Atomic Ticket Commit)** only after `hypr-verify` passes and the Implementation Plan is approved.
-3. **Untracking an accidentally indexed file** → Run **Procedure C (Safe Untrack)** only with explicit user approval.
-4. **Syncing with remote (`pull` / `push`)** → Stop and request explicit user confirmation first (commits stay local per ticket by default).
+1. **On-Demand Repo / Secret Audit** (before Mode 4 Large changes or when auditing repo/secret hygiene — not mandatory before every small change) → Run **Procedure A (Pre-Flight Audit)** only. Do not write or stage anything.
+2. **Post-Verification Commit** (after `hypr-verify` passes and the Implementation Plan is approved) → Run **Procedure B (Atomic Commit)**.
+3. **Untracking an accidentally indexed file (keep on disk)** → Run **Procedure C (Safe Untrack)** only with explicit user approval.
+4. **Feature / File Deletion** (exact path listed in an approved Implementation Plan) → Run **Procedure D (Feature / File Deletion)**.
+5. **Syncing with remote (`pull` / `push`)** → Stop and request explicit user confirmation first (commits stay local by default).
 
 ---
 
-## Procedure A: Pre-Flight Audit (Strictly Read-Only)
+## Procedure A: Pre-Flight Audit (On-Demand, Strictly Read-Only)
 
-Run during Planning before proposing Git tracking decisions. **NEVER print secret values** from `~/.config/uwsm/env` or `~/.config/uwsm/env.d/secrets`.
+On-demand diagnostic — run before Mode 4 Large changes or when auditing repo/secret hygiene (not required before every Mode 1–3 change). **NEVER print secret values** from `~/.config/uwsm/env` or `~/.config/uwsm/env.d/secrets`.
 
 ```bash
 DOTFILES=(/usr/bin/git --git-dir="$HOME/.dotfiles.git/" --work-tree="$HOME")
@@ -67,13 +69,13 @@ ls -la "$HOME/.dotfiles.git/hooks/pre-commit" "$HOME/.dotfiles.git/gitleaks.toml
 
 ```
 
-Report all six findings clearly in the Planning summary.
+Report all six findings clearly when Procedure A is run.
 
 ---
 
-## Procedure B: Atomic Ticket Commit
+## Procedure B: Atomic Commit
 
-Execute only after the ticket's approved edits and `hypr-verify` checks pass:
+Execute only after approved edits and `hypr-verify` checks pass:
 
 ```bash
 DOTFILES=(/usr/bin/git --git-dir="$HOME/.dotfiles.git/" --work-tree="$HOME")
@@ -81,17 +83,19 @@ DOTFILES=(/usr/bin/git --git-dir="$HOME/.dotfiles.git/" --work-tree="$HOME")
 # 1. Inspect current tracked status
 "${DOTFILES[@]}" status --short
 
-# 2. Stage ONLY the exact file(s) listed in the approved Implementation Plan
+# 2. Stage ONLY exact approved file(s) under ~/.config/hypr/
+#    (or explicitly approved, non-secret ~/.config/uwsm/... files).
 #    NEVER use -f, ., -A, or ~
-"${DOTFILES[@]}" add -- "$HOME/.config/hypr/hypr-test/<exact_path>"
+"${DOTFILES[@]}" add -- "$HOME/.config/hypr/<exact_path>"
 
 # 3. Mandatory staged diff review — verify exact scope and zero secrets
 "${DOTFILES[@]}" diff --cached
 
 # 4. Commit with Conventional Commits (NEVER pass --no-verify; allow gitleaks hook to run)
-"${DOTFILES[@]}" commit -m "feat(hypr-test): <concise atomic description>"
+#    Brownfield scopes: feat(hypr): | fix(hypr): | refactor(hypr): | docs(hypr): | chore(hypr):
+"${DOTFILES[@]}" commit -m "feat(hypr): <concise atomic description>"
 
-# 5. Capture short hash for .agents/state.md
+# 5. Capture short hash (only when updating an active Mode 4 .agents/changes/<slug>/state.md)
 "${DOTFILES[@]}" rev-parse --short HEAD
 
 ```
@@ -121,6 +125,19 @@ DOTFILES=(/usr/bin/git --git-dir="$HOME/.dotfiles.git/" --work-tree="$HOME")
 
 ---
 
+## Procedure D: Feature / File Deletion (Explicit Approval Required)
+
+1. Remove all references first (`require(...)` in `hyprland.lua`, unused entries in `lua/vars.lua`/`lua/lib/helpers.lua`, and listings in root/folder `README.md`).
+2. Delete and stage the obsolete file using the exact approved path (never wildcards):
+```bash
+DOTFILES=(/usr/bin/git --git-dir="$HOME/.dotfiles.git/" --work-tree="$HOME")
+"${DOTFILES[@]}" rm -- "$HOME/.config/hypr/<exact_path>"
+
+```
+3. Run **`hypr-verify`** *before* committing, review `"${DOTFILES[@]}" diff --cached`, and commit with `refactor(hypr): remove <feature>` or `chore(hypr): remove <file>`.
+
+---
+
 ## Hard Prohibitions
 
 * NEVER run `git init ~` or create `.git` inside `$HOME`.
@@ -128,5 +145,6 @@ DOTFILES=(/usr/bin/git --git-dir="$HOME/.dotfiles.git/" --work-tree="$HOME")
 * NEVER run `add .`, `add -A`, `add ~`, or `add -f`.
 * NEVER commit without reviewing `diff --cached`, and NEVER pass `--no-verify`.
 * NEVER run `sparse-checkout init --no-cone` without explicit rules (an empty filter removes tracked files like `.config/hypr/` from disk).
-* NEVER run `push`, `pull`, `reset --hard`, `push --force`, `rm` without `--cached`, or `gc --prune=now` without explicit user confirmation.
+* NEVER run `push`, `pull`, `reset --hard`, `push --force`, or `gc --prune=now` without explicit user confirmation.
+* NEVER run `rm` without `--cached` unless an exact path is explicitly listed in an approved Implementation Plan under **Procedure D**.
 * NEVER read aloud, log, or commit secret values from `~/.config/uwsm/env` or `~/.config/uwsm/env.d/secrets`.
