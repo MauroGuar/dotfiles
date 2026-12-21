@@ -2,7 +2,6 @@
 --- Uses per-load in-memory state (no /tmp sentinel, no print() output).
 --- Lifecycle hooks (hl.on and load-time apply_all) are owned by lua/behavior/events.lua.
 --- Dependencies: lua.vars, lua.lib.helpers, Hyprland global `hl`.
-
 local vars = require("lua.vars")
 local helpers = require("lua.lib.helpers")
 
@@ -20,13 +19,24 @@ function M.apply_for_monitor(mnt)
 
     local offset = mnt.id * vars.workspaces_per_monitor
     for i = 1, vars.workspaces_per_monitor do
+        local ws_id = tostring(offset + i)
+        local target_name = tostring(i)
         hl.workspace_rule({
-            workspace = tostring(offset + i),
+            workspace = ws_id,
             monitor = mnt.name,
             default = (i == 1),
-            default_name = tostring(i),
-            persistent = true,
+            default_name = target_name,
+            persistent = true
         })
+        -- CMonitor::onConnect pre-creates a monitor's initial workspace before monitor.added fires,
+        -- so default_name is never applied retroactively to it.
+        local existing = hl.get_workspace(ws_id)
+        if existing and existing.name ~= target_name then
+            hl.dispatch(hl.dsp.workspace.rename({
+                workspace = ws_id,
+                name = target_name
+            }))
+        end
     end
 end
 
@@ -59,9 +69,9 @@ for i = 1, vars.workspaces_per_monitor do
                 return
             end
             hl.dispatch(hl.dsp.focus({
-                workspace = (mnt.id * vars.workspaces_per_monitor) + i,
+                workspace = (mnt.id * vars.workspaces_per_monitor) + i
             }))
-        end,
+        end
     }
 
     binds[#binds + 1] = {
@@ -74,9 +84,9 @@ for i = 1, vars.workspaces_per_monitor do
             end
             hl.dispatch(hl.dsp.window.move({
                 workspace = (mnt.id * vars.workspaces_per_monitor) + i,
-                follow = true,
+                follow = true
             }))
-        end,
+        end
     }
 end
 

@@ -1,6 +1,6 @@
 # lua/lib/
 
-Shared stateless helper modules for `hypr-test/`. Importing modules here has zero side effects; the Hyprland global `hl` is accessed only when helper functions are invoked.
+Shared stateless helper modules for `~/.config/hypr/`. Importing modules here has zero side effects; the Hyprland global `hl` is accessed only when helper functions are invoked.
 
 ## Files & API
 

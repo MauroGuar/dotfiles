@@ -1,6 +1,6 @@
 # lua/core/
 
-Hardware, compositor visuals, input, and session startup foundations for `hypr-test/`. Loaded first by [hyprland.lua](../../hyprland.lua) in the exact order below, before `lua/behavior/`.
+Hardware, compositor visuals, input, and session startup foundations for `~/.config/hypr/`. Loaded first by [hyprland.lua](../../hyprland.lua) in the exact order below, before `lua/behavior/`.
 
 ## Files (Load Order)
 
@@ -24,5 +24,5 @@ Hardware, compositor visuals, input, and session startup foundations for `hypr-t
 ## UWSM & Systemd Boundary
 
 - `autostart.lua` starts only tools without systemd user units: `swaybg -i <vars.wallpaper>` and `copyq --start-server`, launched via `helpers.exec_app()` (`uwsm-app --`) on `hyprland.start`.
-- `ashell.service` (systemd user unit, enabled at cutover), `dunst.service` (D-Bus auto-activated), and `hyprpolkitagent.service` (enabled) are managed by systemd/UWSM and intentionally absent from `autostart.lua`.
+- `ashell.service` (systemd user unit, enabled), `dunst.service` (D-Bus auto-activated), and `hyprpolkitagent.service` (enabled) are managed by systemd/UWSM and intentionally absent from `autostart.lua`.
 - When `os.getenv("HYPR_TEST_MODE") == "1"`, `autostart.lua` returns early before registering `hyprland.start` so nested verification runs never spawn duplicate apps.

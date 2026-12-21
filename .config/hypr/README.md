@@ -1,6 +1,6 @@
 # Hyprland Modular Lua Configuration
 
-Sandbox configuration targeting **Hyprland `0.57.2`** on **CachyOS (Arch Linux)** managed by **UWSM `0.27.3`**. Verified through `T17` (Tier 0+1+2+3, commit `c36aa96`), pending manual cutover from `~/.config/hypr/hypr-test/` to `~/.config/hypr/`.
+Modular Lua configuration targeting **Hyprland `0.57.2`** on **CachyOS (Arch Linux)** managed by **UWSM `0.27.3`**. Verified through `T17` (Tier 0+1+2+3, commit `c36aa96`) and cut over to `~/.config/hypr/`.
 
 ## Architecture & Design Principles
 
@@ -12,9 +12,9 @@ Sandbox configuration targeting **Hyprland `0.57.2`** on **CachyOS (Arch Linux)*
 ## Directory Map
 
 ```text
-hypr-test/
+~/.config/hypr/
 ├── hyprland.lua                # Flat explicit 11-module require() entry point
-├── README.md                   # Architecture, load order, UWSM boundary, verification, cutover
+├── README.md                   # Architecture, load order, UWSM boundary, verification
 └── lua/
     ├── vars.lua                # Centralized constants (mods, apps, monitors, wallpaper, ws count)
     ├── lib/
@@ -68,7 +68,7 @@ hypr-test/
 - **Systemd user units (excluded from `autostart.lua`):**
   - `hyprpolkitagent.service` — `enabled`.
   - `dunst.service` — `static` (D-Bus auto-activated).
-  - `ashell.service` — `disabled` during Phase 2; enable during cutover below.
+  - `ashell.service` — `enabled`.
 - **Autostart (`lua/core/autostart.lua`):** Starts only `swaybg` and `copyq --start-server` via `helpers.exec_app()` (`uwsm-app --`), and returns early without registering `hyprland.start` when `os.getenv("HYPR_TEST_MODE") == "1"` so nested tests never spawn duplicate apps.
 - **Keybind launch boundary (`lua/lib/helpers.lua`, `lua/behavior/keybinds.lua`):**
   - **`uwsm-app --` via `helpers.app()` / `helpers.exec_app()`:** 6 GUI app/launcher binds (`ghostty`, `nemo`, `zen-browser`, `code`, `rofi -show drun`, `normcap`).
@@ -88,22 +88,8 @@ SCRIPT=".agents/skills/hypr-verify/scripts/verify_hypr.sh"
 "$SCRIPT" run bash -c 'hyprctl -i "$HYPR_TEST_SIG" -j workspacerules | jq length'       # Tier 0+2 custom command
 ```
 
-- **Post-cutover override:** Pass `HYPR_TEST_DIR="$HOME/.config/hypr"` to verify the live directory after moving files out of `hypr-test/`.
+- **Directory override:** Pass `HYPR_CONFIG_DIR=/path/to/config` to verify a non-default or staged config directory.
 - **Hyprland `0.57.2` quirks:**
   - `hl.animation()` strictly requires `bezier` or `spring` keys (rejects `curve`).
   - `hyprctl -j binds` stores Lua registry ref IDs in `.arg` rather than command strings; assert `uwsm-app --` / `uwsm stop` / raw-pipe strings in Tier 0 Lua stubs and assert counts, descriptions, and flags in Tier 2 `-j binds | jq`.
 - **Latest integration result (`T17`, `c36aa96`):** `PASS [Tier 0+1+2+3]` — 14 files, 0 `configerrors` (boot + reload), 54/54 binds described, 21/35 animation leaves overridden (`spring:easy` + 5 custom beziers), headless hotplug `workspacerules` `10 -> 20`, `monitor = "+1"` wraparound verified, user-confirmed Tier 3 nested preview, `graphical-session.target` active.
-
-## Cutover Checklist (Future Manual Steps — Not Executed)
-
-1. Back up legacy `~/.config/hypr/hyprland.lua` and `~/.config/hypr/modules/` outside `~/.config/hypr/`.
-2. Move `hypr-test/` contents (`hyprland.lua`, `README.md`, `lua/`) into `~/.config/hypr/`, preserving `AGENTS.md`, `.agents/`, `.vscode/` (and empty `plugins/` if desired), then remove the empty `hypr-test/` directory.
-3. Review `status --short` in the bare dotfiles repo (`$HOME/.dotfiles.git/`), update tracked paths for the move (leaving unrelated local edits untouched), and commit locally.
-4. Enable and start the bar service:
-   ```bash
-   systemctl --user enable --now ashell.service
-   ```
-5. Restart the UWSM session (`uwsm stop`, then log back in) and verify:
-   - `hyprctl configerrors` prints no errors.
-   - `ashell`, `swaybg`, and `copyq` are running, and `graphical-session.target` is active.
-   - Workspaces (`1..10` per monitor), keybinds, monitor hotplug, and `hyprctl reload` behave as expected.

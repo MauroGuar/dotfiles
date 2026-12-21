@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-TEST_DIR="${HYPR_TEST_DIR:-$HOME/.config/hypr/hypr-test}"
-CONFIG="${TEST_DIR}/hyprland.lua"
+CONFIG_DIR="${HYPR_CONFIG_DIR:-$HOME/.config/hypr}"
+CONFIG="${CONFIG_DIR}/hyprland.lua"
 MODE="${1:-full}"
 if (( $# > 0 )); then
   shift
@@ -53,7 +53,7 @@ Usage:
   $(basename "$0") run <cmd> [args...]
 
 Modes:
-  syntax  Tier 0: Run luac -p across all .lua files in \$TEST_DIR
+  syntax  Tier 0: Run luac -p across all .lua files in \$CONFIG_DIR
   verify  Tier 0 + Tier 1: Syntax check + Hyprland --verify-config
   ipc     Tier 0 + Tier 2: Syntax check + silent nested Hyprland IPC check
   full    Tier 0 + Tier 1 + Tier 2 (default)
@@ -68,7 +68,7 @@ Output:
   Status lines (PASS/FAIL) go to stderr; stdout contains only query/command output.
 
 Environment overrides:
-  HYPR_TEST_DIR  Override sandbox path (default: \$HOME/.config/hypr/hypr-test)
+  HYPR_CONFIG_DIR  Override config path (default: \$HOME/.config/hypr)
 EOF
 }
 
@@ -89,15 +89,17 @@ require_config() {
 # Tier 0: Fast Lua syntax check across all files
 check_syntax() {
   require_cmd luac
-  if [[ ! -d "$TEST_DIR" ]]; then
-    echo "FAIL [Tier 0]: Test directory not found: $TEST_DIR" >&2
+  if [[ ! -d "$CONFIG_DIR" ]]; then
+    echo "FAIL [Tier 0]: Config directory not found: $CONFIG_DIR" >&2
     return 1
   fi
   local files=()
-  mapfile -t files < <(find "$TEST_DIR" -maxdepth 4 -name '*.lua' | sort)
+  mapfile -t files < <(find "$CONFIG_DIR" -maxdepth 4 -name '*.lua' \
+    -not -path '*/.agents/*' \
+    -not -path '*/.vscode/*' | sort)
 
   if (( ${#files[@]} == 0 )); then
-    echo "FAIL [Tier 0]: No .lua files found in $TEST_DIR" >&2
+    echo "FAIL [Tier 0]: No .lua files found in $CONFIG_DIR" >&2
     return 1
   fi
 

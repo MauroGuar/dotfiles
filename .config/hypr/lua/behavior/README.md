@@ -1,6 +1,6 @@
 # lua/behavior/
 
-Window rules, per-monitor workspaces, keybinds, trackpad gestures, and lifecycle event wiring for `hypr-test/`. Loaded after `lua/core/` by [hyprland.lua](../../hyprland.lua) in the exact order below.
+Window rules, per-monitor workspaces, keybinds, trackpad gestures, and lifecycle event wiring for `~/.config/hypr/`. Loaded after `lua/core/` by [hyprland.lua](../../hyprland.lua) in the exact order below.
 
 ## Files (Load Order)
 
@@ -15,7 +15,7 @@ Window rules, per-monitor workspaces, keybinds, trackpad gestures, and lifecycle
 ## Lifecycle Split (`workspaces.lua` ↔ `events.lua`)
 
 - **`workspaces.lua`** owns workspace rule definitions, per-load state, and binds:
-  - Uses ID scheme `mnt.id * vars.workspaces_per_monitor + i` (`mnt.id * 10 + i`), setting `default = (i == 1)`, `default_name = tostring(i)`, and `persistent = true`.
+  - Uses ID scheme `mnt.id * vars.workspaces_per_monitor + i` (`mnt.id * 10 + i`), setting `default = (i == 1)`, `default_name = tostring(i)`, and `persistent = true`, and renames any workspace pre-created by `CMonitor::onConnect` before `monitor.added` fired via `hl.dsp.workspace.rename()`.
   - Tracks applied outputs in an in-memory `applied_monitors` table keyed by `mnt.name`, recreated fresh on every `hyprctl reload` (no `/tmp` sentinel file, no `print()` spam).
   - Exports `apply_for_monitor(mnt)`, `clear_monitor(mnt)` (drops the cache entry on unplug so re-plug re-applies cleanly), and `apply_all()`.
   - Registers 20 binds at load via `helpers.register_binds()` (`1..10` focus + move with `follow = true`; `i % 10` maps workspace 10 to `"0"`), resolving `hl.get_active_monitor()` live with a nil guard.
